@@ -1,9 +1,27 @@
-// In-Memory Data Store with Mutex Concurrency Locks, Database Uniqueness Constraints, and Audit Trail
+// Data Store with Mutex Concurrency Locks, Uniqueness Constraints, Audit Trail,
+// and optional PostgreSQL write-through persistence via postgresAdapter.
+const { postgresAdapter } = require('../db/postgres');
 
 class DataStore {
   constructor() {
     this.locks = new Map(); // batchId -> Promise chain (mutex)
     this.reset();
+  }
+
+  async initDatabase() {
+    return await postgresAdapter.init(this);
+  }
+
+  getDatabaseStatus() {
+    return postgresAdapter.getStatus();
+  }
+
+  _persistAsync(fn, label) {
+    return postgresAdapter.enqueueWrite(fn, label);
+  }
+
+  saveBatch(batch) {
+    this._persistAsync(() => postgresAdapter.upsertBatch(batch), 'upsertBatch');
   }
 
   reset() {
@@ -140,6 +158,7 @@ class DataStore {
       metadata
     };
     this.auditLogs.push(entry);
+    this._persistAsync(() => postgresAdapter.insertAuditLog(entry), 'insertAuditLog');
     return entry;
   }
 
@@ -160,6 +179,8 @@ class DataStore {
       batch.auditHistory = [];
     }
     batch.auditHistory.push(historyEntry);
+
+    this._persistAsync(() => postgresAdapter.upsertBatch(batch), 'upsertBatch');
 
     this.logAudit(actor, decision, 'BATCH', batch.id, {
       decision,
@@ -188,6 +209,7 @@ class DataStore {
       createdAt: new Date().toISOString()
     }));
     this.candidates.push(...created);
+    this._persistAsync(() => postgresAdapter.replaceCandidates(batchId, created), 'replaceCandidates');
     return created;
   }
 
@@ -229,7 +251,12 @@ class DataStore {
     }
 
     this.certificates.push(cert);
+    this._persistAsync(() => postgresAdapter.insertCertificate(cert), 'insertCertificate');
     return cert;
+  }
+
+  saveCertificateRevocation(cert) {
+    this._persistAsync(() => postgresAdapter.updateCertificateRevocation(cert), 'updateCertificateRevocation');
   }
 }
 

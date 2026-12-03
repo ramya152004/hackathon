@@ -180,6 +180,7 @@ router.post('/:id/revoke', authenticateToken, requireRole(ROLES.STATE_OFFICE), (
   cert.revokedBy = req.user.name;
   cert.revokedById = req.user.sub;
   cert.revocationReason = reason.trim();
+  dataStore.saveCertificateRevocation(cert);
 
   // Instant real-time event broadcast to connected SSE streams
   const { eventBus } = require('../events/eventBus');

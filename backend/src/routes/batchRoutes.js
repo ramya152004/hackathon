@@ -133,6 +133,7 @@ router.post('/upload-csv', authenticateToken, requireRole(ROLES.TRAINING_CENTRE)
   };
 
   dataStore.batches.push(newBatch);
+  dataStore.saveBatch(newBatch);
 
   if (!validation.isValid) {
     dataStore.recordBatchAudit(newBatch, req.user, 'CSV_UPLOAD_FAILED', `${validation.errors.length} validation errors`);

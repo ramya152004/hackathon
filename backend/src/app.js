@@ -1,6 +1,8 @@
+const path = require('node:path');
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
+require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 
 const authRoutes = require('./routes/authRoutes');
 const batchRoutes = require('./routes/batchRoutes');
@@ -26,12 +28,15 @@ app.get('/verify', (req, res) => {
   res.redirect('/api/public/portal' + query);
 });
 
+const { dataStore } = require('./store/dataStore');
+
 // Health check
 app.get('/api/health', (req, res) => {
   res.status(200).json({
     status: 'ok',
     timestamp: new Date().toISOString(),
-    service: 'CertiFlow API'
+    service: 'CertiFlow API',
+    database: dataStore.getDatabaseStatus()
   });
 });
 

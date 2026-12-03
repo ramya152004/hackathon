@@ -245,6 +245,7 @@ class QueueManager {
           if (elapsedMs > thresholdMs) {
             batch.isStuck = true;
             batch.stuckHours = Math.round(elapsedMs / (1000 * 60 * 60));
+            dataStore.saveBatch(batch);
             stuckBatches.push({
               batchId: batch.id,
               batchNumber: batch.batchNumber,
