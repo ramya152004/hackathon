@@ -185,10 +185,8 @@ router.post('/:id/revoke', authenticateToken, requireRole(ROLES.STATE_OFFICE), a
   // Instant real-time event broadcast to connected SSE streams
   const { eventBus } = require('../events/eventBus');
   eventBus.broadcast('CERTIFICATE_REVOKED', {
-    certificateNumber: cert.certificateNumber,
-    status: 'CANCELLED',
-    revokedAt: cert.revokedAt,
-    reason: cert.revocationReason
+    certificateId: cert.id,
+    status: 'REVOKED'
   });
 
   await dataStore.logAudit(req.user, 'REVOKE_CERTIFICATE', 'CERTIFICATE', cert.id, {

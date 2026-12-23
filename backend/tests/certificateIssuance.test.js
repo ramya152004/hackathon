@@ -348,6 +348,9 @@ describe('CertiFlow Certificate Issuance, PDF Security & Revocation Suite', () =
   test('6. State Office revocation immediately invalidates public verification', async () => {
     const farahToken = await getToken('farah');
     const certNumber = 'PRAGATI-2026-N01-0001';
+    const revocationEvents = [];
+    const listener = (payload) => revocationEvents.push(payload);
+    eventBus.on('CERTIFICATE_REVOKED', listener);
 
     // Verify initially active
     const check1 = await api('GET', `/api/public/verify/${certNumber}`);
@@ -364,6 +367,11 @@ describe('CertiFlow Certificate Issuance, PDF Security & Revocation Suite', () =
     assert.equal(resRevoke.status, 200);
     assert.equal(resRevoke.data.certificate.status, 'REVOKED');
     assert.equal(resRevoke.data.certificate.revokedBy, 'Farah Khan');
+    eventBus.off('CERTIFICATE_REVOKED', listener);
+    assert.deepEqual(revocationEvents.at(-1), {
+      certificateId: 'cert-uuid-001',
+      status: 'REVOKED'
+    });
 
     // Public lookup immediately reports invalid and displays revocation reason
     const check2 = await api('GET', `/api/public/verify/${certNumber}`);
