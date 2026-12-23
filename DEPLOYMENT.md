@@ -2,6 +2,8 @@
 
 This repository is a local/hackathon implementation. The following describes code that is present, not production guarantees.
 
+Runtime prerequisite: Node.js 20.19+ or 22.12+.
+
 ## Runtime components
 
 - Express API on port `3000` by default

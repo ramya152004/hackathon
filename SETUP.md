@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Node.js 18 or newer
+- Node.js 20.19+ or 22.12+
 - npm 9 or newer
 - MongoDB for native runs, or Docker with Compose
 

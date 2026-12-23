@@ -11,6 +11,9 @@
   "devDependencies": {
     "concurrently": "^9.2.1"
   },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
   "keywords": [
     "certiflow",
     "pragati",

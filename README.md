@@ -34,7 +34,7 @@ docker-compose.yml
 
 ## Setup
 
-Prerequisites: Node.js 18+ and npm 9+.
+Prerequisites: Node.js 20.19+ or 22.12+ and npm 9+.
 
 ```bash
 cp .env.example .env
