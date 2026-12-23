@@ -34,13 +34,13 @@ npm start
 To explore the multi-persona admin dashboard:
 
 ```bash
-cd frontend/frontend
+cd frontend
 cp .env.example .env     # demo settings (one-click login with the demo password)
 npm install
 npm run dev
 ```
 
-**Login:** username = the persona name (`anika`, `dev`, `meera`, `kabir`, `neha`, `farah`), password = `Certiflow@2026`. In the default demo mode the UI does this for you when you click a person. Set `VITE_DEMO_MODE=false` in `frontend/frontend/.env` to see a real sign-in form.
+**Login:** username = the persona name (`anika`, `dev`, `meera`, `kabir`, `neha`, `farah`), password = `Certiflow@2026`. In the default demo mode the UI does this for you when you click a person. Set `VITE_DEMO_MODE=false` in `frontend/.env` to see a real sign-in form.
 *Open `http://localhost:5173` in your browser.*
 
 ---

@@ -45,7 +45,7 @@ npm start
 ```
 
 - **Backend API & Public Verification Portal**: `http://localhost:3000`
-- **Interactive Multi-Persona Dashboard**: `http://localhost:5173` (run `npm --prefix frontend/frontend run dev`)
+- **Interactive Multi-Persona Dashboard**: `http://localhost:5173` (run `npm --prefix frontend run dev`)
 
 ---
 
@@ -54,7 +54,7 @@ npm start
 **Login:** every user signs in with a **username + password**. For the demo, all six users share one password: `Certiflow@2026` (set with the `DEMO_PASSWORD` environment variable).
 
 - **One-click demo (default):** clicking a person in the UI signs them in with the demo password, so reviewers can try every flow instantly.
-- **Real sign-in form:** set `VITE_DEMO_MODE=false` in `frontend/frontend/.env` and the UI asks for a password instead.
+- **Real sign-in form:** set `VITE_DEMO_MODE=false` in `frontend/.env` and the UI asks for a password instead.
 
 **Authentication decisions:**
 - Passwords are stored only as salted `scrypt` hashes (Node's built-in `crypto`, no extra dependency) and compared in constant time.

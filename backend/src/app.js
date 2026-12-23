@@ -40,11 +40,6 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Hello route
-app.get('/api/hello', (req, res) => {
-  res.status(200).json({ message: 'Hello from CertiFlow API' });
-});
-
 // Global error handler
 app.use((err, req, res, next) => {
   console.error('[Unhandled Error]', err);
