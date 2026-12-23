@@ -261,15 +261,69 @@ describe('CertiFlow Redis + BullMQ Background Job & Mock WhatsApp Suite', () => 
   });
 
   test('4. Queue status & delivery observability endpoint', async () => {
-    const resStats = await api('GET', '/api/jobs/stats');
+    const farahToken = await getToken('farah');
+    const authHeaders = { Authorization: `Bearer ${farahToken}` };
+
+    const resStats = await api('GET', '/api/jobs/stats', { headers: authHeaders });
     assert.equal(resStats.status, 200);
     assert.ok(resStats.data.issuance);
     assert.ok(resStats.data.whatsapp);
     assert.ok(resStats.data.sla);
 
-    const resDeliveries = await api('GET', '/api/jobs/deliveries');
+    mockWhatsApp.setFailureMode('ALWAYS_SUCCESS');
+    await mockWhatsApp.sendMessage({
+      recipientPhone: '9876543210',
+      certificateNumber: 'PRAGATI-2026-TEST-0002',
+      candidateName: 'Sensitive Data Test',
+      pdfDownloadUrl: 'http://localhost:3000/download/cert-02?code=cf_vtok_sensitive',
+      idempotencyKey: 'wa-sensitive-data-test'
+    });
+
+    const resDeliveries = await api('GET', '/api/jobs/deliveries', { headers: authHeaders });
     assert.equal(resDeliveries.status, 200);
     assert.ok(Array.isArray(resDeliveries.data.deliveries));
+    const responseText = JSON.stringify(resDeliveries.data);
+    assert.doesNotMatch(responseText, /9876543210/);
+    assert.doesNotMatch(responseText, /cf_vtok_sensitive/);
+    assert.doesNotMatch(responseText, /recipientPhone|verificationCode|verificationUrl/i);
+
+    const whatsappQueue = queueManager.getQueue('whatsapp');
+    const sensitiveJob = await whatsappQueue.add(
+      'send-whatsapp-sensitive',
+      {
+        recipientPhone: '9876543211',
+        verificationCode: 'cf_vtok_job_sensitive',
+        pdfDownloadUrl: 'http://localhost:3000/download/cert-03?code=cf_vtok_job_sensitive'
+      },
+      { jobId: 'wa-sensitive-job-detail' }
+    );
+    const resJob = await api('GET', `/api/jobs/whatsapp/${sensitiveJob.id}`, { headers: authHeaders });
+    assert.equal(resJob.status, 200);
+    const jobResponseText = JSON.stringify(resJob.data);
+    assert.doesNotMatch(jobResponseText, /9876543211/);
+    assert.doesNotMatch(jobResponseText, /cf_vtok_job_sensitive/);
+    assert.doesNotMatch(jobResponseText, /recipientPhone|verificationCode|verificationUrl/i);
+  });
+
+  test('Unauthorized and wrong-role access to job routes is rejected', async () => {
+    const anikaToken = await getToken('anika');
+    const routes = [
+      ['GET', '/api/jobs/stats'],
+      ['GET', '/api/jobs/deliveries'],
+      ['GET', '/api/jobs/whatsapp/missing-job'],
+      ['POST', '/api/jobs/trigger-sla-check']
+    ];
+
+    for (const [method, url] of routes) {
+      const unauthenticated = await api(method, url, { body: method === 'POST' ? { thresholdHours: 48 } : null });
+      assert.equal(unauthenticated.status, 401, `${method} ${url} should require authentication`);
+
+      const wrongRole = await api(method, url, {
+        headers: { Authorization: `Bearer ${anikaToken}` },
+        body: method === 'POST' ? { thresholdHours: 48 } : null
+      });
+      assert.equal(wrongRole.status, 403, `${method} ${url} should require STATE_OFFICE`);
+    }
   });
 
   test('5. Delayed-batch alert job: Detects batches exceeding SLA threshold (> 48 hours)', async () => {

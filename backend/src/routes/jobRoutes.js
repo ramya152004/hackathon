@@ -6,12 +6,59 @@ const { ROLES } = require('../auth/identities');
 
 const router = express.Router();
 
+router.use(authenticateToken, requireRole(ROLES.STATE_OFFICE));
+
+function sanitizeJobResponse(value) {
+  if (Array.isArray(value)) {
+    return value.map(sanitizeJobResponse);
+  }
+
+  if (value && typeof value === 'object') {
+    const sanitized = {};
+    for (const [key, child] of Object.entries(value)) {
+      const normalizedKey = key.toLowerCase().replace(/[_-]/g, '');
+      if (
+        normalizedKey.includes('phone') ||
+        normalizedKey === 'verificationcode' ||
+        normalizedKey === 'verificationurl'
+      ) {
+        continue;
+      }
+      sanitized[key] = sanitizeJobResponse(child);
+    }
+    return sanitized;
+  }
+
+  if (typeof value === 'string') {
+    let sanitized = value;
+    try {
+      const url = new URL(value);
+      for (const parameter of ['code', 'verificationCode', 'verification_code']) {
+        url.searchParams.delete(parameter);
+      }
+      if (/\/verify(?:\/|$)/i.test(url.pathname)) {
+        url.pathname = url.pathname.replace(/\/verify\/[^/?#]+/i, '/verify/[REDACTED]');
+      }
+      sanitized = url.toString();
+    } catch {
+      // Non-URL strings are handled below.
+    }
+
+    sanitized = sanitized.replace(/(?:\+?\d[\d\s-]{8}\d)/g, '[REDACTED]');
+    sanitized = sanitized.replace(/\bcf_vtok_[a-z0-9]+\b/gi, '[REDACTED]');
+    sanitized = sanitized.replace(/\bVERIF-[A-Z0-9-]+\b/g, '[REDACTED]');
+    return sanitized;
+  }
+
+  return value;
+}
+
 /**
  * GET /api/jobs/stats
  * Real-time queue health & metrics (active, waiting, completed, failed)
  */
 router.get('/stats', (req, res) => {
-  return res.status(200).json(queueManager.getAllStats());
+  return res.status(200).json(sanitizeJobResponse(queueManager.getAllStats()));
 });
 
 /**
@@ -22,7 +69,7 @@ router.get('/deliveries', (req, res) => {
   const logs = mockWhatsApp.getDeliveryLogs();
   return res.status(200).json({
     totalAttempts: logs.length,
-    deliveries: logs
+    deliveries: sanitizeJobResponse(logs)
   });
 });
 
@@ -49,7 +96,7 @@ router.get('/:queueName/:jobId', (req, res) => {
     });
   }
 
-  return res.status(200).json({ job });
+  return res.status(200).json(sanitizeJobResponse({ job }));
 });
 
 /**
