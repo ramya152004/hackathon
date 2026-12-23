@@ -5,6 +5,7 @@ const { EventEmitter } = require('node:events');
 const app = require('../src/app');
 const { DEMO_PASSWORD } = require('../src/auth/identities');
 const { dataStore } = require('../src/store/dataStore');
+const { eventBus } = require('../src/events/eventBus');
 
 // In-Memory HTTP Dispatcher
 function api(method, url, { headers = {}, body = null } = {}) {
@@ -233,6 +234,9 @@ describe('CertiFlow Training Centre CSV Import & Workflow Suite', () => {
 
   test('6. Valid upload success: Fully valid CSV creates batch in DRAFT and commits all candidates', async () => {
     const token = await getAnikaToken();
+    const broadcasts = [];
+    const listener = (payload) => broadcasts.push(payload);
+    eventBus.on('CSV_UPLOAD', listener);
 
     const csvContent = [
       'full_name,phone,email,national_id,dob,marks_percentage,grade',
@@ -249,6 +253,7 @@ describe('CertiFlow Training Centre CSV Import & Workflow Suite', () => {
       }
     });
 
+    eventBus.off('CSV_UPLOAD', listener);
     assert.equal(res.status, 201);
     assert.equal(res.data.success, true);
     assert.equal(res.data.batch.status, 'DRAFT');
@@ -261,6 +266,7 @@ describe('CertiFlow Training Centre CSV Import & Workflow Suite', () => {
     assert.equal(candidates[0].phone, '9876543210');
     assert.equal(candidates[1].fullName, 'Sunita P. Sharma');
     assert.equal(candidates[2].fullName, 'Amit Kumar');
+    assert.deepEqual(broadcasts.at(-1), { batchId: res.data.batch.id, status: 'SUCCESS' });
   });
 
   test('7. Correction workflow: Re-uploading valid CSV cures NEEDS_CORRECTION batch and allows submission', async () => {

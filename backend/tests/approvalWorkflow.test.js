@@ -5,6 +5,7 @@ const { EventEmitter } = require('node:events');
 const app = require('../src/app');
 const { DEMO_PASSWORD } = require('../src/auth/identities');
 const { dataStore } = require('../src/store/dataStore');
+const { eventBus } = require('../src/events/eventBus');
 
 // In-Memory HTTP Dispatcher
 function api(method, url, { headers = {}, body = null } = {}) {
@@ -114,6 +115,25 @@ describe('CertiFlow Batch Approval Workflow & Concurrency Suite', () => {
 
     // Verify both officer IDs are distinct
     assert.notEqual(finalBatch.districtApprovals[0].officerId, finalBatch.districtApprovals[1].officerId);
+  });
+
+  test('approval broadcasts contain only batch IDs and statuses', async () => {
+    const devToken = await getToken('dev');
+    const events = [];
+    const listener = (payload) => events.push(payload);
+    eventBus.on('BATCH_APPROVED', listener);
+
+    const res = await api('POST', '/api/batches/batch-north-large-01/decision', {
+      headers: { Authorization: `Bearer ${devToken}` },
+      body: { action: 'APPROVE', reason: 'Broadcast test' }
+    });
+
+    eventBus.off('BATCH_APPROVED', listener);
+    assert.equal(res.status, 200);
+    assert.deepEqual(events.at(-1), {
+      batchId: 'batch-north-large-01',
+      status: 'DISTRICT_PARTIAL_APPROVED'
+    });
   });
 
   test('2. Dynamic Routing: Small batch (<= 50) bypasses Quality Team and moves directly to PENDING_STATE', async () => {

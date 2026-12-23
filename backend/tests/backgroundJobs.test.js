@@ -7,6 +7,7 @@ const { DEMO_PASSWORD } = require('../src/auth/identities');
 const { dataStore } = require('../src/store/dataStore');
 const { queueManager } = require('../src/queues/queueManager');
 const { mockWhatsApp } = require('../src/services/whatsappMock');
+const { eventBus } = require('../src/events/eventBus');
 
 // In-Memory HTTP Dispatcher
 function api(method, url, { headers = {}, body = null } = {}) {
@@ -330,6 +331,44 @@ describe('CertiFlow Background Job & Mock WhatsApp Suite', () => {
       });
       assert.equal(wrongRole.status, 403, `${method} ${url} should require STATE_OFFICE`);
     }
+  });
+
+  test('WhatsApp broadcasts contain only certificate IDs and statuses', async () => {
+    mockWhatsApp.setFailureMode('ALWAYS_SUCCESS');
+    const successes = [];
+    const failures = [];
+    const onSuccess = (payload) => successes.push(payload);
+    const onFailure = (payload) => failures.push(payload);
+    eventBus.on('WHATSAPP_DELIVERY', (payload) => {
+      if (payload.status === 'DELIVERED') onSuccess(payload);
+      if (payload.status === 'FAILED') onFailure(payload);
+    });
+
+    await mockWhatsApp.sendMessage({
+      recipientPhone: '9876543210',
+      certificateNumber: 'PRAGATI-BROADCAST-TEST',
+      candidateName: 'Private Name',
+      pdfDownloadUrl: 'http://localhost:3000/private',
+      idempotencyKey: 'wa-broadcast-success'
+    });
+
+    mockWhatsApp.setFailureMode('ALWAYS_FAIL');
+    await assert.rejects(() => mockWhatsApp.sendMessage({
+      recipientPhone: '9876543211',
+      certificateNumber: 'PRAGATI-BROADCAST-FAIL',
+      candidateName: 'Private Name',
+      pdfDownloadUrl: 'http://localhost:3000/private',
+      idempotencyKey: 'wa-broadcast-failure'
+    }));
+
+    assert.deepEqual(successes.at(-1), {
+      certificateId: 'PRAGATI-BROADCAST-TEST',
+      status: 'DELIVERED'
+    });
+    assert.deepEqual(failures.at(-1), {
+      certificateId: 'PRAGATI-BROADCAST-FAIL',
+      status: 'FAILED'
+    });
   });
 
   test('5. Delayed-batch alert job: Detects batches exceeding SLA threshold (> 48 hours)', async () => {

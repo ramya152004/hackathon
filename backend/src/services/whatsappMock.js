@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const { eventBus } = require('../events/eventBus');
 
 class MockWhatsAppService {
   constructor() {
@@ -39,6 +40,7 @@ class MockWhatsAppService {
         durationMs: Date.now() - startTime,
         timestamp: new Date().toISOString()
       });
+      eventBus.broadcast('WHATSAPP_DELIVERY', { certificateId: certificateNumber, status: 'DELIVERED' });
       return existing;
     }
 
@@ -83,6 +85,7 @@ class MockWhatsAppService {
         durationMs,
         timestamp: new Date().toISOString()
       });
+      eventBus.broadcast('WHATSAPP_DELIVERY', { certificateId: certificateNumber, status: 'FAILED' });
 
       const error = new Error(errorMsg);
       error.isTransient = true;
@@ -114,6 +117,7 @@ class MockWhatsAppService {
       durationMs: Date.now() - startTime,
       timestamp: new Date().toISOString()
     });
+    eventBus.broadcast('WHATSAPP_DELIVERY', { certificateId: certificateNumber, status: 'DELIVERED' });
 
     return receipt;
   }

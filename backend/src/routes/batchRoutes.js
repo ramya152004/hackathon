@@ -3,6 +3,7 @@ const { ROLES } = require('../auth/identities');
 const { authenticateToken, requireRole, enforceBatchScope } = require('../middleware/auth');
 const { dataStore } = require('../store/dataStore');
 const { validateCandidateCsv } = require('../services/csvValidator');
+const { eventBus } = require('../events/eventBus');
 
 const router = express.Router();
 
@@ -135,6 +136,7 @@ router.post('/upload-csv', authenticateToken, requireRole(ROLES.TRAINING_CENTRE)
 
   if (!validation.isValid) {
     await dataStore.recordBatchAudit(newBatch, req.user, 'CSV_UPLOAD_FAILED', `${validation.errors.length} validation errors`);
+    eventBus.broadcast('CSV_UPLOAD', { batchId: newBatch.id, status: 'FAILED' });
 
     return res.status(422).json({
       success: false,
@@ -150,6 +152,7 @@ router.post('/upload-csv', authenticateToken, requireRole(ROLES.TRAINING_CENTRE)
 
   const committedCandidates = await dataStore.setCandidatesForBatch(newBatch.id, validation.candidates);
   await dataStore.recordBatchAudit(newBatch, req.user, 'CSV_UPLOAD_SUCCESS', `Imported ${committedCandidates.length} candidates`);
+  eventBus.broadcast('CSV_UPLOAD', { batchId: newBatch.id, status: 'SUCCESS' });
 
   return res.status(201).json({
     success: true,
@@ -186,6 +189,7 @@ router.put(
       batch.status = 'NEEDS_CORRECTION';
       batch.validationErrors = validation.errors;
       await dataStore.recordBatchAudit(batch, req.user, 'CSV_REUPLOAD_FAILED', `${validation.errors.length} validation errors`);
+      eventBus.broadcast('CSV_UPLOAD', { batchId: batch.id, status: 'FAILED' });
 
       return res.status(422).json({
         success: false,
@@ -204,6 +208,7 @@ router.put(
     batch.status = 'DRAFT';
     batch.validationErrors = [];
     await dataStore.recordBatchAudit(batch, req.user, 'CSV_REUPLOAD_SUCCESS', `Updated with ${committedCandidates.length} candidates`);
+    eventBus.broadcast('CSV_UPLOAD', { batchId: batch.id, status: 'SUCCESS' });
 
     return res.status(200).json({
       success: true,
@@ -313,6 +318,7 @@ async function handleDecision(req, res) {
       batch.status = 'REJECTED';
       batch.rejectionReason = reason.trim();
       await dataStore.recordBatchAudit(batch, actor, 'REJECT', reason.trim());
+      eventBus.broadcast('BATCH_REJECTED', { batchId: batch.id, status: 'REJECTED' });
 
       return res.status(200).json({
         message: 'Batch rejected permanently.',
@@ -336,6 +342,7 @@ async function handleDecision(req, res) {
       batch.districtApprovals = [];
 
       await dataStore.recordBatchAudit(batch, actor, 'RETURN_FOR_CORRECTION', reason.trim());
+      eventBus.broadcast('BATCH_REJECTED', { batchId: batch.id, status: 'SENT_BACK' });
 
       return res.status(200).json({
         message: 'Batch returned to training centre for correction. Prior approvals reset.',
@@ -384,6 +391,7 @@ async function handleDecision(req, res) {
         if (batch.districtApprovals.length === 1) {
           batch.status = 'DISTRICT_PARTIAL_APPROVED';
           await dataStore.recordBatchAudit(batch, actor, 'DISTRICT_APPROVE_1', reason);
+          eventBus.broadcast('BATCH_APPROVED', { batchId: batch.id, status: batch.status });
 
           return res.status(200).json({
             message: 'First district approval recorded. Awaiting second officer.',
@@ -396,6 +404,7 @@ async function handleDecision(req, res) {
         // Second of two required approvals -> Consensus Reached!
         // Evaluate dynamic Quality Team routing rule:
         await dataStore.recordBatchAudit(batch, actor, 'DISTRICT_APPROVE_2', reason);
+        eventBus.broadcast('BATCH_APPROVED', { batchId: batch.id, status: batch.status });
 
         return res.status(200).json({
           message: 'District consensus reached (2/2 approvals). Advanced to next stage.',
@@ -419,6 +428,7 @@ async function handleDecision(req, res) {
           return res.status(400).json({ error: 'INVALID_TRANSITION', message: 'Batch state changed concurrently.' });
         }
         await dataStore.recordBatchAudit(batch, actor, 'QUALITY_APPROVE', reason);
+        eventBus.broadcast('BATCH_APPROVED', { batchId: batch.id, status: batch.status });
 
         return res.status(200).json({
           message: 'Quality team approved. Advanced to State Office.',
@@ -440,6 +450,7 @@ async function handleDecision(req, res) {
           return res.status(400).json({ error: 'INVALID_TRANSITION', message: 'Batch state changed concurrently.' });
         }
         await dataStore.recordBatchAudit(batch, actor, 'STATE_FINAL_APPROVE', reason);
+        eventBus.broadcast('BATCH_APPROVED', { batchId: batch.id, status: batch.status });
 
         // Non-blocking: Enqueue background certificate issuance and delivery pipeline
         const { queueManager } = require('../queues/queueManager');

@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const { dataStore } = require('../store/dataStore');
 const { generateAndStoreCertificatePdf } = require('./pdfGenerator');
 const { signToken } = require('../auth/jwt');
+const { eventBus } = require('../events/eventBus');
 
 /**
  * Issues tamper-proof, verifiable digital certificates for an APPROVED batch.
@@ -105,6 +106,10 @@ async function issueCertificatesForBatch(batchId, actor, baseUrl = 'http://local
       // Enforces DB unique constraints
       await dataStore.insertCertificate(certRecord);
       issuedCertificates.push(certRecord);
+      eventBus.broadcast('CERTIFICATE_ISSUED', {
+        certificateId: certRecord.id,
+        status: 'ISSUED'
+      });
     }
 
     await dataStore.recordBatchAudit(

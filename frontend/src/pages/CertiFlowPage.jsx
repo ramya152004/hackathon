@@ -94,11 +94,24 @@ export default function App() {
         .catch(err => console.error('Batches refresh error', err));
     };
 
+    const refreshDeliveries = () => {
+      if (currentPersona.role !== 'STATE_OFFICE') return;
+      fetch(`${API}/jobs/deliveries`, { headers: { Authorization: `Bearer ${token}` } })
+        .then(res => res.json())
+        .then(data => { if (Array.isArray(data.deliveries)) setDeliveries(data.deliveries); })
+        .catch(err => console.error('Deliveries load error', err));
+    };
+
+    const refreshFromEvent = () => {
+      refreshBatches();
+      refreshDeliveries();
+    };
+
     const events = new EventSource(`${API}/public/events/live`);
-    events.onmessage = refreshBatches;
+    events.onmessage = refreshFromEvent;
 
     return () => events.close();
-  }, [token]);
+  }, [token, currentPersona.role]);
 
   useEffect(() => {
     if (!token || currentPersona.role !== 'STATE_OFFICE') return undefined;

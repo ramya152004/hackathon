@@ -6,6 +6,7 @@ const { EventEmitter } = require('node:events');
 const app = require('../src/app');
 const { DEMO_PASSWORD } = require('../src/auth/identities');
 const { dataStore } = require('../src/store/dataStore');
+const { eventBus } = require('../src/events/eventBus');
 
 // In-Memory HTTP Dispatcher
 function api(method, url, { headers = {}, body = null } = {}) {
@@ -81,6 +82,9 @@ describe('CertiFlow Certificate Issuance, PDF Security & Revocation Suite', () =
 
   test('1. Issuance condition: Only allowed after state final approval (APPROVED)', async () => {
     const farahToken = await getToken('farah');
+    const issuanceEvents = [];
+    const listener = (payload) => issuanceEvents.push(payload);
+    eventBus.on('CERTIFICATE_ISSUED', listener);
     const batchId = 'batch-north-large-01'; // Initially PENDING_DISTRICT
 
     // Attempting issuance while batch is in PENDING_DISTRICT -> 400 Bad Request
@@ -123,6 +127,10 @@ describe('CertiFlow Certificate Issuance, PDF Security & Revocation Suite', () =
     });
     assert.equal(resIssue.status, 200);
     assert.equal(resIssue.data.count, 2);
+    eventBus.off('CERTIFICATE_ISSUED', listener);
+    assert.equal(issuanceEvents.length, 2);
+    assert.deepEqual(Object.keys(issuanceEvents[0]).sort(), ['certificateId', 'status']);
+    assert.equal(issuanceEvents[0].status, 'ISSUED');
   });
 
   test('2. Unique certificate numbers & unguessable verification tokens', async () => {
