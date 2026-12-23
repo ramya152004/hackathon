@@ -3,10 +3,13 @@
   "version": "1.0.0",
   "description": "CertiFlow - Skilling Certificate Issuance & Verification Platform for Pragati Skills Mission",
   "scripts": {
-    "setup": "npm --prefix backend install",
+    "setup": "npm install && npm --prefix backend install && npm --prefix frontend install",
     "test": "npm --prefix backend test",
     "start": "node backend/index.js",
-    "dev": "npm --prefix backend run dev"
+    "dev": "concurrently --kill-others-on-fail --names backend,frontend \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
   },
   "keywords": [
     "certiflow",
