@@ -50,12 +50,21 @@ npm run dev
 If you prefer running in containers with MongoDB:
 
 ```bash
+# Copy the example environment and set real local/development values
+cp .env.example .env
+
 # Start MongoDB and the CertiFlow API
 docker compose up -d
 
 # Verify health status
 docker compose ps
 ```
+
+Local Node.js and Docker Compose use different MongoDB hosts:
+
+- **Local Node.js:** set `MONGODB_URI=mongodb://localhost:27017/certiflow` for a MongoDB instance reachable from the host. This value does not include Docker root credentials.
+- **Docker Compose:** the API runs in a container, so Compose builds `MONGODB_URI=mongodb://<MONGO_ROOT_USERNAME>:<MONGO_ROOT_PASSWORD>@db:27017/certiflow?authSource=admin`. Keep `MONGO_ROOT_USERNAME` and `MONGO_ROOT_PASSWORD` in `.env`; URL-encode special characters in them.
+- The `MONGO_ROOT_*` values initialize MongoDB and authenticate the API to the `admin` authentication database. Choose values other than the placeholders before using Compose outside local development.
 
 ---
 

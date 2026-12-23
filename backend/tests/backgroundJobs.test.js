@@ -293,7 +293,10 @@ describe('CertiFlow Background Job & Mock WhatsApp Suite', () => {
       {
         recipientPhone: '9876543211',
         verificationCode: 'cf_vtok_job_sensitive',
-        pdfDownloadUrl: 'http://localhost:3000/download/cert-03?code=cf_vtok_job_sensitive'
+        pdfDownloadUrl: 'http://localhost:3000/download/cert-03?code=cf_vtok_job_sensitive',
+        createdAt: '2026-12-23',
+        timestamp: '2026-12-23T16:15:36.731Z',
+        updatedAt: '2026-12-23T16:16:00+05:30'
       },
       { jobId: 'wa-sensitive-job-detail' }
     );
@@ -303,6 +306,9 @@ describe('CertiFlow Background Job & Mock WhatsApp Suite', () => {
     assert.doesNotMatch(jobResponseText, /9876543211/);
     assert.doesNotMatch(jobResponseText, /cf_vtok_job_sensitive/);
     assert.doesNotMatch(jobResponseText, /recipientPhone|verificationCode|verificationUrl/i);
+    assert.match(jobResponseText, /2026-12-23/);
+    assert.match(jobResponseText, /2026-12-23T16:15:36\.731Z/);
+    assert.match(jobResponseText, /2026-12-23T16:16:00\+05:30/);
   });
 
   test('Unauthorized and wrong-role access to job routes is rejected', async () => {

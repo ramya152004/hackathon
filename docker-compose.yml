@@ -27,7 +27,7 @@ services:
     environment:
       PORT: 3000
       NODE_ENV: production
-      MONGODB_URI: ${MONGODB_URI:?MONGODB_URI is required}
+      MONGODB_URI: mongodb://${MONGO_ROOT_USERNAME:?MONGO_ROOT_USERNAME is required}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@db:27017/certiflow?authSource=admin
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       DEMO_PASSWORD: ${DEMO_PASSWORD:?DEMO_PASSWORD is required}
     depends_on:

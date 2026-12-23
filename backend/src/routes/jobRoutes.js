@@ -44,7 +44,19 @@ function sanitizeJobResponse(value) {
       // Non-URL strings are handled below.
     }
 
+    const protectedDateTokens = [];
+    sanitized = sanitized.replace(
+      /\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?/g,
+      (token) => {
+        const placeholder = `__CERTIFLOW_DATE_${protectedDateTokens.length}__`;
+        protectedDateTokens.push({ placeholder, token });
+        return placeholder;
+      }
+    );
     sanitized = sanitized.replace(/(?:\+?\d[\d\s-]{8}\d)/g, '[REDACTED]');
+    for (const { placeholder, token } of protectedDateTokens) {
+      sanitized = sanitized.replace(placeholder, token);
+    }
     sanitized = sanitized.replace(/\bcf_vtok_[a-z0-9]+\b/gi, '[REDACTED]');
     sanitized = sanitized.replace(/\bVERIF-[A-Z0-9-]+\b/g, '[REDACTED]');
     return sanitized;
