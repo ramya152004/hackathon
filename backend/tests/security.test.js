@@ -71,9 +71,9 @@ async function loginAs(username) {
 }
 
 describe('CertiFlow Authentication & Server-Side RBAC Security Suite', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     // Reset data store to initial clean state before each test
-    dataStore.reset();
+    await dataStore.reset();
   });
 
   test('1. Unauthenticated requests to protected endpoints must be rejected with 401', async () => {
@@ -215,8 +215,9 @@ describe('CertiFlow Authentication & Server-Side RBAC Security Suite', () => {
     assert.equal(resSmall.data.error, 'QUALITY_SCOPE_DENIED');
 
     // Large batch (60 candidates) in PENDING_QUALITY -> Quality team can approve (200)
-    const largeBatch = dataStore.findBatchById('batch-north-large-01');
+    const largeBatch = await dataStore.findBatchById('batch-north-large-01');
     largeBatch.status = 'PENDING_QUALITY';
+    await dataStore.saveBatch(largeBatch);
 
     const resLarge = await api('POST', '/api/batches/batch-north-large-01/quality-approve', {
       headers: { Authorization: `Bearer ${nehaToken}` }

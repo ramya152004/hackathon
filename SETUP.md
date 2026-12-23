@@ -47,10 +47,10 @@ npm run dev
 
 ## 3. Docker Compose Setup (Single Command)
 
-If you prefer running in containers with PostgreSQL and Redis:
+If you prefer running in containers with MongoDB:
 
 ```bash
-# Start PostgreSQL 16, Redis 7, and CertiFlow API
+# Start MongoDB and the CertiFlow API
 docker compose up -d
 
 # Verify health status

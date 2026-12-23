@@ -62,7 +62,7 @@ npm start
 - After **5 failed attempts** for the same IP + username, login is locked for 15 minutes (HTTP 429).
 - Tokens are signed JWTs (1 day). The server **refuses to start in production without `JWT_SECRET`**.
 - Identity always comes from the verified token, never from the request body.
-- *Limitations:* demo users share one password; the lockout counter is in memory (with several API instances it should move to Redis); a real deployment would use per-user passwords or the programme's SSO, with refresh tokens.
+- *Limitations:* demo users share one password; the lockout counter is in memory (with several API instances it should use shared persistence); a real deployment would use per-user passwords or the programme's SSO, with refresh tokens.
 
 | Persona | Role | District / Scope | Key Capabilities |
 | :--- | :--- | :--- | :--- |

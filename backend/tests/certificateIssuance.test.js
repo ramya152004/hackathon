@@ -75,8 +75,8 @@ async function getToken(username) {
 }
 
 describe('CertiFlow Certificate Issuance, PDF Security & Revocation Suite', () => {
-  beforeEach(() => {
-    dataStore.reset();
+  beforeEach(async () => {
+    await dataStore.reset();
   });
 
   test('1. Issuance condition: Only allowed after state final approval (APPROVED)', async () => {
@@ -91,11 +91,12 @@ describe('CertiFlow Certificate Issuance, PDF Security & Revocation Suite', () =
     assert.equal(resPremature.data.error, 'INVALID_BATCH_STATE');
 
     // Advance batch to APPROVED
-    const batch = dataStore.findBatchById(batchId);
+    const batch = await dataStore.findBatchById(batchId);
     batch.status = 'APPROVED';
+    await dataStore.saveBatch(batch);
 
     // Seed 2 candidates into batch
-    dataStore.setCandidatesForBatch(batchId, [
+    await dataStore.setCandidatesForBatch(batchId, [
       {
         fullName: 'Aarav Patel',
         phone: '9877711122',
@@ -127,10 +128,11 @@ describe('CertiFlow Certificate Issuance, PDF Security & Revocation Suite', () =
   test('2. Unique certificate numbers & unguessable verification tokens', async () => {
     const farahToken = await getToken('farah');
     const batchId = 'batch-north-large-01';
-    const batch = dataStore.findBatchById(batchId);
+    const batch = await dataStore.findBatchById(batchId);
     batch.status = 'APPROVED';
+    await dataStore.saveBatch(batch);
 
-    dataStore.setCandidatesForBatch(batchId, [
+    await dataStore.setCandidatesForBatch(batchId, [
       {
         fullName: 'Candidate One',
         phone: '9811100001',
@@ -190,10 +192,11 @@ describe('CertiFlow Certificate Issuance, PDF Security & Revocation Suite', () =
   test('3. Idempotency: Retries do not create duplicate certificates', async () => {
     const farahToken = await getToken('farah');
     const batchId = 'batch-north-large-01';
-    const batch = dataStore.findBatchById(batchId);
+    const batch = await dataStore.findBatchById(batchId);
     batch.status = 'APPROVED';
+    await dataStore.saveBatch(batch);
 
-    dataStore.setCandidatesForBatch(batchId, [
+    await dataStore.setCandidatesForBatch(batchId, [
       {
         fullName: 'Single Candidate',
         phone: '9899999999',
@@ -212,7 +215,7 @@ describe('CertiFlow Certificate Issuance, PDF Security & Revocation Suite', () =
     assert.equal(res1.status, 200);
     const cert1 = res1.data.certificates[0];
 
-    const initialTotalCerts = dataStore.certificates.length;
+    const initialTotalCerts = (await dataStore.findCertificatesByBatchId('batch-north-large-01')).length;
 
     // Retry issuance for the exact same batch
     const res2 = await api('POST', `/api/certificates/issue/${batchId}`, {
@@ -224,19 +227,21 @@ describe('CertiFlow Certificate Issuance, PDF Security & Revocation Suite', () =
     // Must return the exact same certificate without creating duplicates
     assert.equal(cert2.id, cert1.id);
     assert.equal(cert2.certificateNumber, cert1.certificateNumber);
-    assert.equal(dataStore.certificates.length, initialTotalCerts, 'Total certificates count must not increase');
+    assert.equal((await dataStore.findCertificatesByBatchId('batch-north-large-01')).length, initialTotalCerts, 'Total certificates count must not increase');
 
     // Direct database-level unique constraint check:
     // Attempting to insert another certificate for the same candidate throws an error
-    assert.throws(
-      () => {
-        dataStore.insertCertificate({
+    await assert.rejects(
+      async () => {
+        await dataStore.insertCertificate({
+          id: 'cert-forced-dup',
           certificateNumber: 'PRAGATI-FORCED-DUP',
           candidateId: cert1.candidateId,
+          batchId: cert1.batchId,
           verificationCode: 'cf_vtok_different'
         });
       },
-      /UNIQUE_CONSTRAINT_VIOLATION.*uq_certificates_candidate_id/,
+      /UNIQUE_CONSTRAINT_VIOLATION/,
       'Must enforce candidate uniqueness at DB constraint level'
     );
   });
@@ -245,10 +250,11 @@ describe('CertiFlow Certificate Issuance, PDF Security & Revocation Suite', () =
     const farahToken = await getToken('farah');
     const anikaToken = await getToken('anika');
     const batchId = 'batch-north-large-01';
-    const batch = dataStore.findBatchById(batchId);
+    const batch = await dataStore.findBatchById(batchId);
     batch.status = 'APPROVED';
+    await dataStore.saveBatch(batch);
 
-    dataStore.setCandidatesForBatch(batchId, [
+    await dataStore.setCandidatesForBatch(batchId, [
       {
         fullName: 'Deepak Roy',
         phone: '9888877777',

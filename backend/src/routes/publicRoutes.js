@@ -31,7 +31,7 @@ function validateReference(ref) {
 /**
  * Core verification lookup logic
  */
-function performVerification(code, req, res) {
+async function performVerification(code, req, res) {
   const check = validateReference(code);
   if (!check.isValid) {
     return res.status(400).json({
@@ -43,7 +43,7 @@ function performVerification(code, req, res) {
   }
 
   const sanitizedCode = check.sanitized;
-  const cert = dataStore.findCertificateByCode(sanitizedCode);
+  const cert = await dataStore.findCertificateByCode(sanitizedCode);
 
   if (!cert) {
     return res.status(404).json({
@@ -76,7 +76,7 @@ function performVerification(code, req, res) {
   }
 
   // Audit public verification query
-  dataStore.logAudit(
+  await dataStore.logAudit(
     { id: 'anonymous', role: 'PUBLIC', username: 'anonymous' },
     'PUBLIC_VERIFY',
     'CERTIFICATE',

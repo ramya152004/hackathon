@@ -75,8 +75,8 @@ async function getToken(username) {
 }
 
 describe('CertiFlow Public No-Login Verification & SSE Suite', () => {
-  beforeEach(() => {
-    dataStore.reset();
+  beforeEach(async () => {
+    await dataStore.reset();
   });
 
   test('1. Valid certificate lookup returns minimal public info and status VALID', async () => {

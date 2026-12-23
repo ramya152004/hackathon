@@ -75,8 +75,8 @@ async function getToken(username) {
 }
 
 describe('CertiFlow Batch Approval Workflow & Concurrency Suite', () => {
-  beforeEach(() => {
-    dataStore.reset();
+  beforeEach(async () => {
+    await dataStore.reset();
   });
 
   test('1. Concurrency: Two district officers approving simultaneously moves batch forward once, safely', async () => {
@@ -106,7 +106,7 @@ describe('CertiFlow Batch Approval Workflow & Concurrency Suite', () => {
     assert.ok(statuses.includes('PENDING_QUALITY'), 'The second request must advance batch to PENDING_QUALITY');
 
     // Verify database state
-    const finalBatch = dataStore.findBatchById(batchId);
+    const finalBatch = await dataStore.findBatchById(batchId);
     assert.equal(finalBatch.status, 'PENDING_QUALITY');
     assert.equal(finalBatch.districtApprovals.length, 2);
     assert.equal(finalBatch.districtApprovals[0].cycleCount, 1);
@@ -212,7 +212,7 @@ describe('CertiFlow Batch Approval Workflow & Concurrency Suite', () => {
       body: { action: 'APPROVE', reason: 'Documentation verified against attendance register' }
     });
 
-    const batch = dataStore.findBatchById(batchId);
+    const batch = await dataStore.findBatchById(batchId);
     assert.ok(batch.auditHistory.length > 0, 'Audit history must contain entries');
 
     const lastAudit = batch.auditHistory[batch.auditHistory.length - 1];

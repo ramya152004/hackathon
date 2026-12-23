@@ -9,7 +9,7 @@ const { signToken } = require('../auth/jwt');
  */
 async function issueCertificatesForBatch(batchId, actor, baseUrl = 'http://localhost:3000') {
   return await dataStore.withBatchLock(batchId, async () => {
-    const batch = dataStore.findBatchById(batchId);
+    const batch = await dataStore.findBatchById(batchId);
     if (!batch) {
       throw new Error(`Batch '${batchId}' not found.`);
     }
@@ -22,7 +22,7 @@ async function issueCertificatesForBatch(batchId, actor, baseUrl = 'http://local
       throw err;
     }
 
-    const candidates = dataStore.getCandidatesForBatch(batchId);
+    const candidates = await dataStore.getCandidatesForBatch(batchId);
     if (candidates.length === 0) {
       const err = new Error(`Cannot issue certificates: batch has 0 candidates.`);
       err.code = 'EMPTY_BATCH';
@@ -38,7 +38,7 @@ async function issueCertificatesForBatch(batchId, actor, baseUrl = 'http://local
 
       // IDEMPOTENCY CHECK:
       // If a certificate already exists for this candidate, reuse it
-      const existing = dataStore.findCertificateByCandidateId(candidate.id);
+      const existing = await dataStore.findCertificateByCandidateId(candidate.id);
       if (existing) {
         issuedCertificates.push(existing);
         continue;
@@ -103,11 +103,11 @@ async function issueCertificatesForBatch(batchId, actor, baseUrl = 'http://local
       };
 
       // Enforces DB unique constraints
-      dataStore.insertCertificate(certRecord);
+      await dataStore.insertCertificate(certRecord);
       issuedCertificates.push(certRecord);
     }
 
-    dataStore.recordBatchAudit(
+    await dataStore.recordBatchAudit(
       batch,
       actor,
       'ISSUE_CERTIFICATES',

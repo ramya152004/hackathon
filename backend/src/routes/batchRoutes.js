@@ -10,19 +10,17 @@ const router = express.Router();
  * GET /api/batches
  * Returns batches scoped to the user's role and tenant/district
  */
-router.get('/', authenticateToken, (req, res) => {
+router.get('/', authenticateToken, async (req, res) => {
   const { role, centreId, districtId } = req.user;
 
-  let visibleBatches = [];
+  let visibleBatches = await dataStore.getAllBatches();
 
   if (role === ROLES.TRAINING_CENTRE) {
-    visibleBatches = dataStore.batches.filter((b) => b.centreId === centreId);
+    visibleBatches = visibleBatches.filter((b) => b.centreId === centreId);
   } else if (role === ROLES.DISTRICT_OFFICER) {
-    visibleBatches = dataStore.batches.filter((b) => b.districtId === districtId);
+    visibleBatches = visibleBatches.filter((b) => b.districtId === districtId);
   } else if (role === ROLES.QUALITY_TEAM) {
-    visibleBatches = dataStore.batches.filter((b) => b.candidateCount > 50);
-  } else if (role === ROLES.STATE_OFFICE) {
-    visibleBatches = [...dataStore.batches];
+    visibleBatches = visibleBatches.filter((b) => b.candidateCount > 50);
   }
 
   return res.status(200).json({
@@ -35,8 +33,8 @@ router.get('/', authenticateToken, (req, res) => {
  * GET /api/batches/:id
  * Fetch single batch details including candidate roster and audit history
  */
-router.get('/:id', authenticateToken, enforceBatchScope, (req, res) => {
-  const candidates = dataStore.getCandidatesForBatch(req.batch.id);
+router.get('/:id', authenticateToken, enforceBatchScope, async (req, res) => {
+  const candidates = await dataStore.getCandidatesForBatch(req.batch.id);
   return res.status(200).json({
     batch: req.batch,
     candidates
@@ -47,8 +45,8 @@ router.get('/:id', authenticateToken, enforceBatchScope, (req, res) => {
  * GET /api/batches/:id/candidates
  * Fetch candidate roster for a batch
  */
-router.get('/:id/candidates', authenticateToken, enforceBatchScope, (req, res) => {
-  const candidates = dataStore.getCandidatesForBatch(req.batch.id);
+router.get('/:id/candidates', authenticateToken, enforceBatchScope, async (req, res) => {
+  const candidates = await dataStore.getCandidatesForBatch(req.batch.id);
   return res.status(200).json({
     batchId: req.batch.id,
     count: candidates.length,
@@ -60,7 +58,7 @@ router.get('/:id/candidates', authenticateToken, enforceBatchScope, (req, res) =
  * POST /api/batches
  * Create new batch metadata (Training Centre only)
  */
-router.post('/', authenticateToken, requireRole(ROLES.TRAINING_CENTRE), (req, res) => {
+router.post('/', authenticateToken, requireRole(ROLES.TRAINING_CENTRE), async (req, res) => {
   const { courseName, candidateCount } = req.body;
 
   if (!courseName || courseName.trim().length === 0) {
@@ -87,8 +85,8 @@ router.post('/', authenticateToken, requireRole(ROLES.TRAINING_CENTRE), (req, re
     createdAt: new Date().toISOString()
   };
 
-  dataStore.batches.push(newBatch);
-  dataStore.recordBatchAudit(newBatch, req.user, 'CREATE_BATCH');
+  await dataStore.createBatch(newBatch);
+  await dataStore.recordBatchAudit(newBatch, req.user, 'CREATE_BATCH');
 
   return res.status(201).json({
     message: 'Batch created successfully',
@@ -100,7 +98,7 @@ router.post('/', authenticateToken, requireRole(ROLES.TRAINING_CENTRE), (req, re
  * POST /api/batches/upload-csv
  * Atomic CSV import to create a new batch with candidates (Training Centre only)
  */
-router.post('/upload-csv', authenticateToken, requireRole(ROLES.TRAINING_CENTRE), (req, res) => {
+router.post('/upload-csv', authenticateToken, requireRole(ROLES.TRAINING_CENTRE), async (req, res) => {
   const { courseName, csvContent } = req.body;
 
   if (!courseName || courseName.trim().length === 0) {
@@ -132,11 +130,11 @@ router.post('/upload-csv', authenticateToken, requireRole(ROLES.TRAINING_CENTRE)
     createdAt: new Date().toISOString()
   };
 
-  dataStore.batches.push(newBatch);
-  dataStore.saveBatch(newBatch);
+  await dataStore.createBatch(newBatch);
+  await dataStore.saveBatch(newBatch);
 
   if (!validation.isValid) {
-    dataStore.recordBatchAudit(newBatch, req.user, 'CSV_UPLOAD_FAILED', `${validation.errors.length} validation errors`);
+    await dataStore.recordBatchAudit(newBatch, req.user, 'CSV_UPLOAD_FAILED', `${validation.errors.length} validation errors`);
 
     return res.status(422).json({
       success: false,
@@ -150,8 +148,8 @@ router.post('/upload-csv', authenticateToken, requireRole(ROLES.TRAINING_CENTRE)
     });
   }
 
-  const committedCandidates = dataStore.setCandidatesForBatch(newBatch.id, validation.candidates);
-  dataStore.recordBatchAudit(newBatch, req.user, 'CSV_UPLOAD_SUCCESS', `Imported ${committedCandidates.length} candidates`);
+  const committedCandidates = await dataStore.setCandidatesForBatch(newBatch.id, validation.candidates);
+  await dataStore.recordBatchAudit(newBatch, req.user, 'CSV_UPLOAD_SUCCESS', `Imported ${committedCandidates.length} candidates`);
 
   return res.status(201).json({
     success: true,
@@ -170,7 +168,7 @@ router.put(
   authenticateToken,
   requireRole(ROLES.TRAINING_CENTRE),
   enforceBatchScope,
-  (req, res) => {
+  async (req, res) => {
     const batch = req.batch;
     const { csvContent } = req.body;
 
@@ -187,7 +185,7 @@ router.put(
     if (!validation.isValid) {
       batch.status = 'NEEDS_CORRECTION';
       batch.validationErrors = validation.errors;
-      dataStore.recordBatchAudit(batch, req.user, 'CSV_REUPLOAD_FAILED', `${validation.errors.length} validation errors`);
+      await dataStore.recordBatchAudit(batch, req.user, 'CSV_REUPLOAD_FAILED', `${validation.errors.length} validation errors`);
 
       return res.status(422).json({
         success: false,
@@ -201,11 +199,11 @@ router.put(
       });
     }
 
-    const committedCandidates = dataStore.setCandidatesForBatch(batch.id, validation.candidates);
+    const committedCandidates = await dataStore.setCandidatesForBatch(batch.id, validation.candidates);
     batch.candidateCount = committedCandidates.length;
     batch.status = 'DRAFT';
     batch.validationErrors = [];
-    dataStore.recordBatchAudit(batch, req.user, 'CSV_REUPLOAD_SUCCESS', `Updated with ${committedCandidates.length} candidates`);
+    await dataStore.recordBatchAudit(batch, req.user, 'CSV_REUPLOAD_SUCCESS', `Updated with ${committedCandidates.length} candidates`);
 
     return res.status(200).json({
       success: true,
@@ -225,7 +223,7 @@ router.post(
   authenticateToken,
   requireRole(ROLES.TRAINING_CENTRE),
   enforceBatchScope,
-  (req, res) => {
+  async (req, res) => {
     const batch = req.batch;
 
     if (batch.status === 'NEEDS_CORRECTION') {
@@ -259,7 +257,7 @@ router.post(
     batch.status = 'PENDING_DISTRICT';
     batch.submittedAt = new Date().toISOString();
 
-    dataStore.recordBatchAudit(
+    await dataStore.recordBatchAudit(
       batch,
       req.user,
       'SUBMIT_BATCH',
@@ -300,7 +298,7 @@ async function handleDecision(req, res) {
 
   // Execute within per-batch mutex lock to protect against race conditions
   return await dataStore.withBatchLock(batchId, async () => {
-    const batch = dataStore.findBatchById(batchId);
+    let batch = await dataStore.findBatchById(batchId);
 
     // 1. REJECT Action (Permanent)
     if (action === 'REJECT') {
@@ -314,7 +312,7 @@ async function handleDecision(req, res) {
 
       batch.status = 'REJECTED';
       batch.rejectionReason = reason.trim();
-      dataStore.recordBatchAudit(batch, actor, 'REJECT', reason.trim());
+      await dataStore.recordBatchAudit(batch, actor, 'REJECT', reason.trim());
 
       return res.status(200).json({
         message: 'Batch rejected permanently.',
@@ -337,7 +335,7 @@ async function handleDecision(req, res) {
       // Policy: Invalidate previous approvals on return
       batch.districtApprovals = [];
 
-      dataStore.recordBatchAudit(batch, actor, 'RETURN_FOR_CORRECTION', reason.trim());
+      await dataStore.recordBatchAudit(batch, actor, 'RETURN_FOR_CORRECTION', reason.trim());
 
       return res.status(200).json({
         message: 'Batch returned to training centre for correction. Prior approvals reset.',
@@ -367,18 +365,25 @@ async function handleDecision(req, res) {
           });
         }
 
-        // Record vote
-        batch.districtApprovals.push({
-          officerId: actor.sub,
-          officerName: actor.name,
-          timestamp: new Date().toISOString(),
-          cycleCount: batch.cycleCount
-        });
+        const approvedBatch = await dataStore.atomicDistrictApprove(
+          batchId,
+          actor.sub,
+          actor.name,
+          batch.cycleCount
+        );
+        if (!approvedBatch) {
+          return res.status(409).json({
+            error: 'DUPLICATE_APPROVAL',
+            message: 'You have already approved this batch in the current revision cycle.'
+          });
+        }
+        batch.districtApprovals = approvedBatch.districtApprovals;
+        batch.status = approvedBatch.status;
 
         // First of two required approvals
         if (batch.districtApprovals.length === 1) {
           batch.status = 'DISTRICT_PARTIAL_APPROVED';
-          dataStore.recordBatchAudit(batch, actor, 'DISTRICT_APPROVE_1', reason);
+          await dataStore.recordBatchAudit(batch, actor, 'DISTRICT_APPROVE_1', reason);
 
           return res.status(200).json({
             message: 'First district approval recorded. Awaiting second officer.',
@@ -390,13 +395,7 @@ async function handleDecision(req, res) {
 
         // Second of two required approvals -> Consensus Reached!
         // Evaluate dynamic Quality Team routing rule:
-        if (batch.candidateCount > 50) {
-          batch.status = 'PENDING_QUALITY';
-        } else {
-          batch.status = 'PENDING_STATE';
-        }
-
-        dataStore.recordBatchAudit(batch, actor, 'DISTRICT_APPROVE_2', reason);
+        await dataStore.recordBatchAudit(batch, actor, 'DISTRICT_APPROVE_2', reason);
 
         return res.status(200).json({
           message: 'District consensus reached (2/2 approvals). Advanced to next stage.',
@@ -415,8 +414,11 @@ async function handleDecision(req, res) {
           });
         }
 
-        batch.status = 'PENDING_STATE';
-        dataStore.recordBatchAudit(batch, actor, 'QUALITY_APPROVE', reason);
+        batch = await dataStore.atomicApprove(batchId, 'PENDING_QUALITY', { status: 'PENDING_STATE' });
+        if (!batch) {
+          return res.status(400).json({ error: 'INVALID_TRANSITION', message: 'Batch state changed concurrently.' });
+        }
+        await dataStore.recordBatchAudit(batch, actor, 'QUALITY_APPROVE', reason);
 
         return res.status(200).json({
           message: 'Quality team approved. Advanced to State Office.',
@@ -433,8 +435,11 @@ async function handleDecision(req, res) {
           });
         }
 
-        batch.status = 'APPROVED';
-        dataStore.recordBatchAudit(batch, actor, 'STATE_FINAL_APPROVE', reason);
+        batch = await dataStore.atomicApprove(batchId, 'PENDING_STATE', { status: 'APPROVED' });
+        if (!batch) {
+          return res.status(400).json({ error: 'INVALID_TRANSITION', message: 'Batch state changed concurrently.' });
+        }
+        await dataStore.recordBatchAudit(batch, actor, 'STATE_FINAL_APPROVE', reason);
 
         // Non-blocking: Enqueue background certificate issuance and delivery pipeline
         const { queueManager } = require('../queues/queueManager');

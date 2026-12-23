@@ -71,8 +71,8 @@ async function getAnikaToken() {
 }
 
 describe('CertiFlow Training Centre CSV Import & Workflow Suite', () => {
-  beforeEach(() => {
-    dataStore.reset();
+  beforeEach(async () => {
+    await dataStore.reset();
   });
 
   test('1. Missing columns: Rejects CSV missing required headers with descriptive error', async () => {
@@ -222,10 +222,10 @@ describe('CertiFlow Training Centre CSV Import & Workflow Suite', () => {
 
     // VERIFY PARTIAL SAVE PREVENTION:
     // Assert exactly 0 candidates exist in the datastore for this batch
-    const savedCandidates = dataStore.getCandidatesForBatch(batchId);
+    const savedCandidates = await dataStore.getCandidatesForBatch(batchId);
     assert.equal(savedCandidates.length, 0, 'Zero candidates must be committed on validation failure');
 
-    const batch = dataStore.findBatchById(batchId);
+    const batch = await dataStore.findBatchById(batchId);
     assert.equal(batch.candidateCount, 0);
     assert.equal(batch.status, 'NEEDS_CORRECTION');
     assert.ok(batch.validationErrors.length > 0);
@@ -255,7 +255,7 @@ describe('CertiFlow Training Centre CSV Import & Workflow Suite', () => {
     assert.equal(res.data.candidatesCount, 3);
 
     // Verify candidates are committed in the store
-    const candidates = dataStore.getCandidatesForBatch(res.data.batch.id);
+    const candidates = await dataStore.getCandidatesForBatch(res.data.batch.id);
     assert.equal(candidates.length, 3);
     assert.equal(candidates[0].fullName, 'Rahul S. Verma');
     assert.equal(candidates[0].phone, '9876543210');

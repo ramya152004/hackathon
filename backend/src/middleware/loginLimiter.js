@@ -1,6 +1,6 @@
 // Brute-force protection: lock a (ip + username) pair after too many FAILED logins.
 // In-memory on purpose (simple to explain). With several API instances this
-// should move to Redis so all instances share the counters (see README).
+// should move to shared persistence so all instances share the counters (see README).
 const MAX_FAILURES = 5;
 const WINDOW_MS = 15 * 60 * 1000;
 

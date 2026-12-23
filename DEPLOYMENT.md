@@ -28,29 +28,29 @@ flowchart TD
         APIn["CertiFlow API Node N (Auto-Scaled)"]
     end
 
-    subgraph QueueCluster["Async Processing & Queues"]
-        REDIS["Redis 7 Cluster (BullMQ Queues + Deduplication)"]
+    subgraph QueueCluster["In-Process Async Processing"]
+        QUEUES["Application Queue Manager"]
         W1["Worker Pool: PDF Engine"]
         W2["Worker Pool: WhatsApp Mock Dispatch"]
         W3["Worker Pool: SLA Monitor"]
     end
 
     subgraph DataTier["Durable Persistence Tier"]
-        PG_PRIMARY[("PostgreSQL 16 Primary (Read/Write)")]
-        PG_REPLICA[("PostgreSQL Read Replica")]
+        MONGO[("MongoDB Primary")]
+        MONGO_SECONDARY[("MongoDB Replica")]
         S3[("Encrypted Object Storage (S3 / GCS - Certificates)")]
     end
 
     Clients --> CF --> ALB
     ALB --> API1 & API2 & APIn
-    API1 & API2 & APIn --> PG_PRIMARY
-    API1 & API2 & APIn --> REDIS
-    PUB -.->|Read Lookups| PG_REPLICA
+    API1 & API2 & APIn --> MONGO
+    API1 & API2 & APIn --> QUEUES
+    PUB -.->|Read Lookups| MONGO_SECONDARY
 
-    REDIS --> W1 & W2 & W3
+    QUEUES --> W1 & W2 & W3
     W1 --> S3
-    W1 --> PG_PRIMARY
-    W2 --> PG_PRIMARY
+    W1 --> MONGO
+    W2 --> MONGO
 ```
 
 ---
@@ -70,7 +70,7 @@ flowchart TD
    - 1 CPU core processes $\approx 28\text{ PDFs/second}$.
    - To sustain 30,000 PDFs/hour with peak 4x spikes ($35\text{ PDFs/sec}$), a cluster of **4 worker instances (2 vCPU each)** provides ample headroom without backlog growth.
 2. **Mock WhatsApp Dispatch**:
-   - Asynchronous HTTP dispatch via BullMQ with concurrency set to 50 concurrent jobs per worker.
+   - Asynchronous in-process HTTP dispatch with bounded concurrency per worker.
    - Throughput easily exceeds $150\text{ messages/sec}$.
 
 ---
@@ -79,11 +79,11 @@ flowchart TD
 
 | Failure Domain | Risk | Mitigation Architecture |
 | :--- | :--- | :--- |
-| **API Crash during Approval** | Batch marked APPROVED, but queue job lost. | **Transactional Outbox**: Approval updates PostgreSQL state and inserts outbox record in the same atomic transaction. Outbox poller ensures at-least-once queue delivery. |
-| **Worker Process Crash** | Job crashes mid-PDF generation. | **BullMQ Stalled Job Recovery**: Locks are auto-renewed. If heartbeat lapses, job is re-queued to another worker instance. |
-| **Redis Outage** | Queue state unavailable. | Multi-AZ Redis replication with automated failover (< 15 second election). In-flight jobs are persisted on disk via AOF (`appendonly yes`). |
+| **API Crash during Approval** | Batch marked APPROVED, but queue job lost. | **MongoDB Transactional Outbox**: Persist approval and outbox record atomically, then poll for at-least-once queue delivery. |
+| **Worker Process Crash** | Job crashes mid-PDF generation. | **Durable retry records**: Persist job state and requeue incomplete work after restart. |
+| **Queue Process Restart** | In-memory queue state unavailable. | Rehydrate pending durable jobs from MongoDB-backed persistence. |
 | **WhatsApp Provider Failure** | Transient network error / timeout (simulated 15% error, 5% timeout). | **Bounded Exponential Backoff**: Retries at $2^a \times 500\text{ms}$ up to 3 bounded attempts. Idempotency keys (`candidateId:batchId`) prevent duplicate message delivery. |
-| **Database Failover** | Primary database node hardware failure. | AWS Aurora / GCP Cloud SQL Multi-AZ failover with hot standby replica. Switchover takes $< 30\text{ seconds}$. |
+| **Database Failover** | Primary database node hardware failure. | MongoDB replica-set automatic primary election with $< 30\text{ seconds}$ typical switchover. |
 
 ---
 
@@ -106,8 +106,8 @@ flowchart TD
 
 | Component | Specification | Estimated Cost (USD/month) |
 | :--- | :--- | :--- |
-| **Database** | AWS RDS PostgreSQL 16 (`db.t4g.medium`, Multi-AZ, 100 GB SSD) | $110 |
-| **Cache & Queue** | AWS ElastiCache Redis 7 (`cache.t4g.small`, Multi-AZ) | $55 |
+| **Database** | MongoDB Atlas M30 (Multi-AZ, 100 GB SSD) | $110 |
+| **Queue Process** | Application-hosted in-process worker capacity | $0 (included in API/worker compute) |
 | **API Cluster** | AWS ECS Fargate (2 tasks $\times$ 1 vCPU, 2 GB RAM) | $60 |
 | **Worker Cluster** | AWS ECS Fargate (2 tasks $\times$ 1 vCPU, 2 GB RAM, auto-scale up to 6 on peak) | $75 |
 | **Object Storage** | AWS S3 Standard (30,000 PDFs/mo $\approx$ 1.5 GB/mo + retrieval) | $5 |

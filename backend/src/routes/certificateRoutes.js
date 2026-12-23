@@ -58,9 +58,9 @@ router.post('/issue/:batchId', authenticateToken, requireRole(ROLES.STATE_OFFICE
  * - District Officer of matching district
  * - State Office
  */
-router.get('/:id/download', (req, res) => {
+router.get('/:id/download', async (req, res) => {
   const certId = req.params.id;
-  const cert = dataStore.findCertificateByCode(certId);
+  const cert = await dataStore.findCertificateByCode(certId);
 
   if (!cert) {
     return res.status(404).json({
@@ -101,12 +101,12 @@ router.get('/:id/download', (req, res) => {
       if (decoded.role === ROLES.STATE_OFFICE) {
         isAuthorized = true;
       } else if (decoded.role === ROLES.TRAINING_CENTRE) {
-        const batch = dataStore.findBatchById(cert.batchId);
+        const batch = await dataStore.findBatchById(cert.batchId);
         if (batch && batch.centreId === decoded.centreId) {
           isAuthorized = true;
         }
       } else if (decoded.role === ROLES.DISTRICT_OFFICER) {
-        const batch = dataStore.findBatchById(cert.batchId);
+        const batch = await dataStore.findBatchById(cert.batchId);
         if (batch && batch.districtId === decoded.districtId) {
           isAuthorized = true;
         }
@@ -156,7 +156,7 @@ router.get('/:id/download', (req, res) => {
  * Revoke an issued certificate (State Office only)
  * Mandatory reason, actor, and timestamp recorded
  */
-router.post('/:id/revoke', authenticateToken, requireRole(ROLES.STATE_OFFICE), (req, res) => {
+router.post('/:id/revoke', authenticateToken, requireRole(ROLES.STATE_OFFICE), async (req, res) => {
   const certId = req.params.id;
   const { reason } = req.body;
 
@@ -167,7 +167,7 @@ router.post('/:id/revoke', authenticateToken, requireRole(ROLES.STATE_OFFICE), (
     });
   }
 
-  const cert = dataStore.findCertificateByCode(certId);
+  const cert = await dataStore.findCertificateByCode(certId);
   if (!cert) {
     return res.status(404).json({
       error: 'CERTIFICATE_NOT_FOUND',
@@ -180,7 +180,7 @@ router.post('/:id/revoke', authenticateToken, requireRole(ROLES.STATE_OFFICE), (
   cert.revokedBy = req.user.name;
   cert.revokedById = req.user.sub;
   cert.revocationReason = reason.trim();
-  dataStore.saveCertificateRevocation(cert);
+  await dataStore.saveCertificateRevocation(cert);
 
   // Instant real-time event broadcast to connected SSE streams
   const { eventBus } = require('../events/eventBus');
@@ -191,7 +191,7 @@ router.post('/:id/revoke', authenticateToken, requireRole(ROLES.STATE_OFFICE), (
     reason: cert.revocationReason
   });
 
-  dataStore.logAudit(req.user, 'REVOKE_CERTIFICATE', 'CERTIFICATE', cert.id, {
+  await dataStore.logAudit(req.user, 'REVOKE_CERTIFICATE', 'CERTIFICATE', cert.id, {
     reason: reason.trim(),
     certificateNumber: cert.certificateNumber
   });

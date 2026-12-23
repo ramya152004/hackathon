@@ -75,7 +75,7 @@ When an officer or state official executes `RETURN_FOR_CORRECTION`:
 ## 5. Concurrency & Idempotency Protection
 
 To protect against race conditions when two district officers approve the same batch at the exact same millisecond:
-1. **Critical Section Serialization**: Operations on a batch are wrapped in a per-batch mutex lock (simulating PostgreSQL `SELECT ... FOR UPDATE` row-level locks).
+1. **Critical Section Serialization**: Operations on a batch use MongoDB atomic updates and, where applicable, per-process serialization to prevent conflicting transitions.
 2. **Idempotent Transitions**:
    - The first request atomically acquires the lock, advances status to `DISTRICT_PARTIAL_APPROVED`, records `officer1`, and commits.
    - The concurrent second request acquires the lock, observes `DISTRICT_PARTIAL_APPROVED`, verifies `officer2 !== officer1`, records `officer2`, and advances to `PENDING_QUALITY` or `PENDING_STATE`.

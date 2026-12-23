@@ -113,9 +113,9 @@ function waitForJob(queue, jobId, timeoutMs = 2000) {
   });
 }
 
-describe('CertiFlow Redis + BullMQ Background Job & Mock WhatsApp Suite', () => {
-  beforeEach(() => {
-    dataStore.reset();
+describe('CertiFlow Background Job & Mock WhatsApp Suite', () => {
+  beforeEach(async () => {
+    await dataStore.reset();
     queueManager.reset();
   });
 
@@ -208,9 +208,9 @@ describe('CertiFlow Redis + BullMQ Background Job & Mock WhatsApp Suite', () => 
       cycleCount: 1,
       createdAt: new Date().toISOString()
     };
-    dataStore.batches.push(newBatch);
+    await dataStore.createBatch(newBatch);
 
-    dataStore.setCandidatesForBatch(batchId, [
+    await dataStore.setCandidatesForBatch(batchId, [
       {
         fullName: 'Async Candidate 1',
         phone: '9811199991',
@@ -249,7 +249,7 @@ describe('CertiFlow Redis + BullMQ Background Job & Mock WhatsApp Suite', () => 
     await waitForJob(issuanceQueue, `issue-${batchId}`);
 
     // Verify background worker generated certificates
-    const issuedCerts = dataStore.findCertificatesByBatchId(batchId);
+    const issuedCerts = await dataStore.findCertificatesByBatchId(batchId);
     assert.equal(issuedCerts.length, 2);
 
     // Wait for the WhatsApp delivery queue to process both deliveries
@@ -345,7 +345,7 @@ describe('CertiFlow Redis + BullMQ Background Job & Mock WhatsApp Suite', () => 
       createdAt: new Date(Date.now() - 52 * 60 * 60 * 1000).toISOString(),
       submittedAt: new Date(Date.now() - 52 * 60 * 60 * 1000).toISOString()
     };
-    dataStore.batches.push(stuckBatch);
+    await dataStore.createBatch(stuckBatch);
 
     // Trigger SLA check job with 48h threshold
     const job = await slaQueue.add('check-sla', { thresholdHours: 48 }, { jobId: 'sla-test-job-01' });
@@ -354,7 +354,7 @@ describe('CertiFlow Redis + BullMQ Background Job & Mock WhatsApp Suite', () => 
     assert.equal(completedJob.status, 'COMPLETED');
     assert.ok(completedJob.result.stuckCount >= 1);
 
-    const foundStuck = dataStore.findBatchById('batch-stuck-999');
+    const foundStuck = await dataStore.findBatchById('batch-stuck-999');
     assert.equal(foundStuck.isStuck, true);
     assert.ok(foundStuck.stuckHours >= 50);
   });

@@ -237,7 +237,7 @@ class QueueManager {
 
       const stuckBatches = [];
 
-      for (const batch of dataStore.batches) {
+      for (const batch of await dataStore.getAllBatches()) {
         if (inReviewStatuses.includes(batch.status)) {
           const submittedTime = new Date(batch.submittedAt || batch.createdAt).getTime();
           const elapsedMs = now - submittedTime;
@@ -245,7 +245,7 @@ class QueueManager {
           if (elapsedMs > thresholdMs) {
             batch.isStuck = true;
             batch.stuckHours = Math.round(elapsedMs / (1000 * 60 * 60));
-            dataStore.saveBatch(batch);
+            await dataStore.saveBatch(batch);
             stuckBatches.push({
               batchId: batch.id,
               batchNumber: batch.batchNumber,

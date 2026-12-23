@@ -61,9 +61,9 @@ function requireRole(...allowedRoles) {
 /**
  * Middleware: Enforce Centre, District, and Quality Scopes on Batches
  */
-function enforceBatchScope(req, res, next) {
+async function enforceBatchScope(req, res, next) {
   const batchId = req.params.id;
-  const batch = dataStore.findBatchById(batchId);
+  const batch = await dataStore.findBatchById(batchId);
 
   if (!batch) {
     return res.status(404).json({
